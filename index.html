@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LeanPath</title>
+<meta name="claude:search" content="LeanPath is a simple weight-loss tracker web app. You log your weight, meals and calories, daily water, steps and sleep, and a weekly workout plan. It looks like a clean mobile fitness app with bottom tabs, similar to a habit or calorie tracker.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f8f7;--fg:#16231d;--card:#fff;--mut:#66756d;--ac:#1f9d6b;--bd:#dfe7e2;--warn:#b4531a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1713;--fg:#e8f1ec;--card:#18231d;--mut:#92a39a;--ac:#3ccf91;--bd:#263329;--warn:#e8935a}}
+:root[data-theme="dark"]{--bg:#0f1713;--fg:#e8f1ec;--card:#18231d;--mut:#92a39a;--ac:#3ccf91;--bd:#263329;--warn:#e8935a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:16px 16px 90px;max-width:520px;margin-inline:auto}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:18px;margin:12px 0 8px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px}
+.row{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+input,select{flex:1;min-width:0;padding:10px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--fg);font:inherit}
+button{padding:10px 14px;border:0;border-radius:10px;background:var(--ac);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+button.g{background:var(--bd);color:var(--fg)}
+.big{font-size:30px;font-weight:700;margin:4px 0}.muted{color:var(--mut);font-size:14px;margin:2px 0}.warn{color:var(--warn);font-size:14px}
+.bar{height:10px;border-radius:6px;background:var(--bd);overflow:hidden}.bar i{display:block;height:100%;background:var(--ac)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--bd);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}
+nav button{flex:1;background:none;color:var(--mut);font-size:13px;padding:8px 2px}nav button.on{color:var(--ac)}
+li{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--bd);list-style:none}ul{margin:0;padding:0}
+.x{background:none;color:var(--mut);padding:2px 8px}
+svg{width:100%;height:auto}
+.fl{stroke:var(--fg);stroke-width:5;stroke-linecap:round;fill:none}.gr{stroke:var(--bd);stroke-width:3}.fig{background:var(--bg);border-radius:10px}ol{margin:6px 0;padding-left:20px}ol li{display:list-item;border:0;padding:2px 0}
+</style>
+</head>
+<body>
+<h1>LeanPath</h1>
+<p class="muted">Steady, sustainable progress. Not medical advice.</p>
+<div id="v"></div>
+<nav id="nav"></nav>
+<script>
+var $=function(s){return document.querySelector(s)};
+var S={unit:'kg',goal:'',target:2000,weights:[],meals:{},habits:{},plan:{}};
+try{var r=localStorage.getItem('leanpath');if(r)Object.assign(S,JSON.parse(r))}catch(e){}
+function save(){try{localStorage.setItem('leanpath',JSON.stringify(S))}catch(e){}}
+function ld(o){var d=new Date(o||Date.now());return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)}
+var T=ld(),tab='p',days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+function disp(k){return S.unit==='kg'?k:k*2.20462}
+function toKg(v){return S.unit==='kg'?v:v/2.20462}
+function fmt(x){return Math.round(x*10)/10}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function H(){S.habits[T]=S.habits[T]||{water:0,steps:0,sleep:0};return S.habits[T]}
+function chart(w){
+  if(w.length<2)return '<p class="muted">Log at least 2 weigh-ins to see your trend.</p>';
+  var v=w.map(function(x){return disp(x.w)}),mn=Math.min.apply(0,v),mx=Math.max.apply(0,v),rg=(mx-mn)||1;
+  var p=v.map(function(y,i){return (10+i*300/(v.length-1)).toFixed(1)+','+(100-(y-mn)/rg*80).toFixed(1)}).join(' ');
+  return '<svg viewBox="0 0 320 110" role="img" aria-label="Weight trend"><polyline points="'+p+'" fill="none" stroke="var(--ac)" stroke-width="3" stroke-linejoin="round"/></svg><p class="muted">Low '+fmt(mn)+' · High '+fmt(mx)+' '+S.unit+'</p>';
+}
+function vP(){
+  var w=S.weights.slice().sort(function(a,b){return a.d<b.d?-1:1}),u=S.unit,h='<h2>Progress</h2><div class="card"><div class="row"><input id="w" type="number" step="0.1" placeholder="Weight ('+u+')"><button onclick="addW()">Log today</button></div>';
+  if(w.length){var l=w[w.length-1].w,f=w[0].w;h+='<div class="big">'+fmt(disp(l))+' '+u+'</div><p class="muted">Change since start: '+fmt(disp(l-f))+' '+u+'</p>';
+    if(S.goal){var g=toKg(+S.goal),rem=l-g;h+=rem>0?'<p class="muted">'+fmt(disp(rem))+' '+u+' to goal. At a steady 0.5 kg (about 1 lb) a week, that is roughly '+Math.ceil(rem/0.5)+' weeks.</p>':'<p class="muted">Goal reached. Great work!</p>'}}
+  h+=chart(w)+'</div><div class="card"><div class="row"><input id="g" type="number" step="0.1" placeholder="Goal weight ('+u+')" value="'+esc(S.goal)+'"><button class="g" onclick="setG()">Set goal</button></div><div class="row"><select id="u" onchange="setU(this.value)"><option value="kg"'+(u==='kg'?' selected':'')+'>Kilograms</option><option value="lb"'+(u==='lb'?' selected':'')+'>Pounds</option></select></div><p class="muted">A pace of 0.25 to 1 kg (0.5 to 2 lb) a week is generally considered sustainable. Daily weight swings are normal, so watch the trend.</p></div>';
+  return h;
+}
+function addW(){var v=parseFloat($('#w').value);if(!(v>0))return;S.weights=S.weights.filter(function(x){return x.d!==T});S.weights.push({d:T,w:toKg(v)});save();go()}
+function setG(){S.goal=$('#g').value;save();go()}
+function setU(x){var g=parseFloat(S.goal);if(g>0)S.goal=fmt(x==='kg'?toKg(g):g*2.20462);S.unit=x;save();go()}
+function vM(){
+  var m=S.meals[T]||[],t=m.reduce(function(a,b){return a+b.k},0),pc=Math.min(100,t/S.target*100);
+  var h='<h2>Meals today</h2><div class="card"><div class="big">'+t+' <span class="muted">/ '+S.target+' kcal</span></div><div class="bar"><i style="width:'+pc+'%"></i></div><p class="muted">'+(t>S.target?'Over target by '+(t-S.target)+' kcal':(S.target-t)+' kcal left')+'</p></div>';
+  h+='<div class="card"><div class="row"><input id="mn" placeholder="Meal or snack"><input id="mk" type="number" placeholder="kcal" style="max-width:90px"></div><button onclick="addM()">Add meal</button></div>';
+  h+='<div class="card"><ul>'+m.map(function(x,i){return '<li><span>'+esc(x.n)+'</span><span>'+x.k+' kcal <button class="x" onclick="delM('+i+')">✕</button></span></li>'}).join('')+'</ul>'+(m.length?'':'<p class="muted">Nothing logged yet.</p>')+'</div>';
+  h+='<div class="card"><div class="row"><input id="tg" type="number" value="'+S.target+'"><button class="g" onclick="setT()">Set daily target</button></div>'+(S.target<1200?'<p class="warn">That target is quite low. Very low intakes can be unsafe, so please talk to a doctor or dietitian for personal advice.</p>':'<p class="muted">Pick a target that suits you. A doctor or dietitian can help set one.</p>')+'</div>';
+  return h;
+}
+function addM(){var n=$('#mn').value.trim(),k=parseInt($('#mk').value);if(!n||!(k>=0))return;(S.meals[T]=S.meals[T]||[]).push({n:n,k:k});save();go()}
+function delM(i){S.meals[T].splice(i,1);save();go()}
+function setT(){var v=parseInt($('#tg').value);if(v>0){S.target=v;save();go()}}
+function streak(){var c=0,d=new Date(),x;for(var i=0;i<400;i++){x=S.habits[ld(d)];if(x&&x.water>=8)c++;else if(i>0)break;d.setDate(d.getDate()-1)}return c}
+function vH(){
+  var x=H();
+  return '<h2>Habits today</h2><div class="card"><p class="muted">Water (goal 8 glasses)</p><div class="row"><button class="g" onclick="hb(\'water\',-1)">−</button><div class="big" style="flex:1;text-align:center">'+x.water+'</div><button onclick="hb(\'water\',1)">+</button></div><div class="bar"><i style="width:'+Math.min(100,x.water/8*100)+'%"></i></div><p class="muted">Streak: '+streak()+' day(s) hitting your water goal</p></div>'
+   +'<div class="card"><p class="muted">Steps</p><div class="row"><input id="st" type="number" value="'+x.steps+'" onchange="hs(\'steps\',this.value)"></div><div class="bar"><i style="width:'+Math.min(100,x.steps/8000*100)+'%"></i></div><p class="muted">A common goal is 8,000 steps.</p></div>'
+   +'<div class="card"><p class="muted">Sleep (hours)</p><div class="row"><input type="number" step="0.5" value="'+x.sleep+'" onchange="hs(\'sleep\',this.value)"></div><p class="muted">Most adults do best with 7 to 9 hours.</p></div>';
+}
+function hb(k,d){var x=H();x[k]=Math.max(0,x[k]+d);save();go()}
+function hs(k,v){H()[k]=Math.max(0,parseFloat(v)||0);save();go()}
+function P(d){return S.plan[d]=S.plan[d]||{t:'',m:0,x:false}}
+function vW(){
+  var tot=0,h='<h2>Weekly workouts</h2><div class="card">';
+  days.forEach(function(d){var p=P(d);if(p.x)tot+=p.m;h+='<div class="row"><b style="width:36px">'+d+'</b><input placeholder="Workout" value="'+esc(p.t)+'" onchange="pw(\''+d+'\',\'t\',this.value)"><input type="number" placeholder="min" style="max-width:64px" value="'+(p.m||'')+'" onchange="pw(\''+d+'\',\'m\',this.value)"><input type="checkbox" style="flex:none;width:22px;height:22px"'+(p.x?' checked':'')+' onchange="pw(\''+d+'\',\'x\',this.checked)"></div>'});
+  return h+'</div><div class="card"><div class="big">'+tot+' min</div><p class="muted">Completed this week. Health guidelines suggest about 150 minutes of moderate activity a week.</p><button class="g" onclick="nw()">Start new week</button></div>';
+}
+function pw(d,k,v){P(d)[k]=k==='m'?(parseInt(v)||0):v;save();go()}
+function nw(){days.forEach(function(d){P(d).x=false});save();go()}
+var EX=[
+{n:'Squat',m:'Thighs, glutes, core',a:[100,25,100,40,100,72,100,98,100,122,108,52,122,50,100,98,100,122],b:[98,46,90,62,72,98,110,92,100,122,106,66,122,64,110,92,100,122],s:['Stand with feet shoulder-width apart, toes slightly out.','Push your hips back and bend your knees until thighs are near parallel.','Keep your chest up and heels on the floor, then stand tall.'],x:'Knees caving inward or heels lifting off the floor.'},
+{n:'Push-up',m:'Chest, shoulders, arms, core',a:[150,68,135,76,85,95,58,105,30,115,137,99,137,122,58,105,30,115],b:[150,102,135,108,85,111,58,114,30,117,118,118,137,122,58,114,30,117],s:['Hands under shoulders, body in one straight line.','Lower your chest toward the floor with elbows about 45° from your body.','Press back up. Beginners can start on the knees or against a wall.'],x:'Sagging hips or elbows flaring straight out to the sides.'},
+{n:'Lunge',m:'Thighs, glutes, balance',a:[100,25,100,40,100,72,100,98,100,122,114,58,100,72,100,98,100,122],b:[102,38,100,52,100,92,130,95,130,122,114,72,101,92,82,116,60,122],s:['Stand tall, then step one foot forward.','Lower until both knees bend to about 90°.','Push through the front heel to return, then switch legs.'],x:'Front knee pushing far past the toes, or leaning the body forward.'},
+{n:'Plank',m:'Core, shoulders, glutes',a:[155,84,140,92,85,104,58,110,30,116,140,118,165,118,58,110,30,116],b:[155,87,140,95,85,105,58,111,30,116,140,118,165,118,58,111,30,116],s:['Forearms on the floor, elbows under shoulders.','Squeeze your core and glutes so your body is one straight line.','Hold and breathe steadily. Start with 20 to 30 seconds.'],x:'Hips sagging down or piking up, or holding your breath.'},
+{n:'Glute bridge',m:'Glutes, hamstrings, lower back',a:[22,116,40,116,90,116,125,92,135,118,60,118,80,118,125,92,135,118],b:[22,116,40,116,92,90,128,88,138,118,60,118,80,118,128,88,138,118],s:['Lie on your back, knees bent, feet flat on the floor.','Squeeze your glutes and lift your hips until shoulders, hips and knees line up.','Pause for a second, then lower slowly.'],x:'Arching the lower back instead of lifting with the glutes.'}
+];
+function an(t,p,q){return '<animate attributeName="'+t+'" values="'+p+';'+p+';'+q+';'+q+';'+p+'" keyTimes="0;.15;.5;.65;1" dur="4s" repeatCount="indefinite"/>'}
+function fig(a,b){
+  var L=function(i,j){return '<line class="fl" x1="'+a[i]+'" y1="'+a[i+1]+'" x2="'+a[j]+'" y2="'+a[j+1]+'">'+an('x1',a[i],b[i])+an('y1',a[i+1],b[i+1])+an('x2',a[j],b[j])+an('y2',a[j+1],b[j+1])+'</line>'};
+  return '<svg class="fig" viewBox="0 0 200 135" role="img" aria-label="Animated exercise demo"><line class="gr" x1="5" y1="124" x2="195" y2="124"/>'+L(2,4)+L(4,6)+L(6,8)+L(4,14)+L(14,16)+L(2,10)+L(10,12)+'<circle class="fl" r="9" cx="'+a[0]+'" cy="'+a[1]+'">'+an('cx',a[0],b[0])+an('cy',a[1],b[1])+'</circle></svg>';
+}
+function vE(){
+  return '<h2>Exercise library</h2><p class="muted">Move slowly and stop if anything hurts. Camera form check is coming next.</p>'+EX.map(function(e){return '<div class="card">'+fig(e.a,e.b)+'<h3 style="margin:8px 0 0">'+e.n+'</h3><p class="muted">'+e.m+'</p><ol>'+e.s.map(function(s){return '<li>'+s+'</li>'}).join('')+'</ol><p class="warn">Common mistake: '+e.x+'</p></div>'}).join('');
+}
+function go(){
+  var t=[['p','Progress'],['m','Meals'],['h','Habits'],['w','Workouts'],['e','Exercises']];
+  $('#v').innerHTML={p:vP,m:vM,h:vH,w:vW,e:vE}[tab]();
+  $('#nav').innerHTML=t.map(function(x){return '<button class="'+(tab===x[0]?'on':'')+'" onclick="tab=\''+x[0]+'\';go()">'+x[1]+'</button>'}).join('');
+}
+go();
+</script>
+</body>
+</html>
