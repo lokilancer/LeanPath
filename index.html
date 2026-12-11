@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>LeanPath</title>
-<meta name="claude:search" content="LeanPath is a simple weight-loss tracker web app. You log your weight, meals and calories, daily water, steps and sleep, and a weekly workout plan. It looks like a clean mobile fitness app with bottom tabs, similar to a habit or calorie tracker.">
+<meta name="claude:search" content="LeanPath is a simple weight-loss tracker web app. You log your weight, meals and calories, daily water, steps and sleep, and a weekly workout plan. It also has a camera form check that counts squat and push-up reps. It looks like a clean mobile fitness app with bottom tabs, similar to a habit or calorie tracker.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{--bg:#f6f8f7;--fg:#16231d;--card:#fff;--mut:#66756d;--ac:#1f9d6b;--bd:#dfe7e2;--warn:#b4531a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px)}
@@ -20,7 +20,7 @@ button.g{background:var(--bd);color:var(--fg)}
 .big{font-size:30px;font-weight:700;margin:4px 0}.muted{color:var(--mut);font-size:14px;margin:2px 0}.warn{color:var(--warn);font-size:14px}
 .bar{height:10px;border-radius:6px;background:var(--bd);overflow:hidden}.bar i{display:block;height:100%;background:var(--ac)}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--bd);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}
-nav button{flex:1;background:none;color:var(--mut);font-size:13px;padding:8px 2px}nav button.on{color:var(--ac)}
+nav button{flex:1;background:none;color:var(--mut);font-size:12px;padding:8px 1px}nav button.on{color:var(--ac)}
 li{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--bd);list-style:none}ul{margin:0;padding:0}
 .x{background:none;color:var(--mut);padding:2px 8px}
 svg{width:100%;height:auto}
@@ -101,11 +101,95 @@ function fig(a,b){
   return '<svg class="fig" viewBox="0 0 200 135" role="img" aria-label="Animated exercise demo"><line class="gr" x1="5" y1="124" x2="195" y2="124"/>'+L(2,4)+L(4,6)+L(6,8)+L(4,14)+L(14,16)+L(2,10)+L(10,12)+'<circle class="fl" r="9" cx="'+a[0]+'" cy="'+a[1]+'">'+an('cx',a[0],b[0])+an('cy',a[1],b[1])+'</circle></svg>';
 }
 function vE(){
-  return '<h2>Exercise library</h2><p class="muted">Move slowly and stop if anything hurts. Camera form check is coming next.</p>'+EX.map(function(e){return '<div class="card">'+fig(e.a,e.b)+'<h3 style="margin:8px 0 0">'+e.n+'</h3><p class="muted">'+e.m+'</p><ol>'+e.s.map(function(s){return '<li>'+s+'</li>'}).join('')+'</ol><p class="warn">Common mistake: '+e.x+'</p></div>'}).join('');
+  return '<h2>Exercise library</h2><p class="muted">Move slowly and stop if anything hurts. Try the Form tab to check your technique with your camera.</p>'+EX.map(function(e){return '<div class="card">'+fig(e.a,e.b)+'<h3 style="margin:8px 0 0">'+e.n+'</h3><p class="muted">'+e.m+'</p><ol>'+e.s.map(function(s){return '<li>'+s+'</li>'}).join('')+'</ol><p class="warn">Common mistake: '+e.x+'</p></div>'}).join('');
+}
+var PV='https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/';
+var CAM={pose:null,stream:null,on:false,busy:false,ex:'squat',reps:0,phase:'up',min:999};
+function say(t){var e=$('#ft');if(e)e.textContent=t}
+function stopCam(){CAM.on=false;if(CAM.stream){CAM.stream.getTracks().forEach(function(t){t.stop()});CAM.stream=null}}
+function vF(){
+  return '<h2>Form check</h2><div class="card"><p class="muted">Your camera is processed on this device. Nothing is recorded or uploaded. Stand about 2 m away at a side angle so your whole body is in view, with good light.</p><div class="row"><select id="fx" onchange="CAM.ex=this.value;CAM.reps=0;CAM.phase=\'up\';CAM.min=999;$(\'#fr\').textContent=\'Reps: 0\'"><option value="squat">Squat</option><option value="pushup">Push-up</option></select><button id="fb" onclick="toggleCam()">Start camera</button></div><div id="fw" style="position:relative;display:none;margin-bottom:8px"><video id="fv" playsinline muted style="width:100%;border-radius:10px;transform:scaleX(-1);display:block"></video><canvas id="fc" style="position:absolute;left:0;top:0;width:100%;height:100%;transform:scaleX(-1)"></canvas></div><div class="big" id="fr">Reps: 0</div><p id="ft" class="muted">Press Start camera.</p></div><p class="muted">This is a simple guide, not a replacement for a coach. Stop if anything hurts.</p>';
+}
+function loadPose(ok,bad){
+  if(window.Pose)return ok();
+  var s=document.createElement('script');s.src=PV+'pose.js';s.crossOrigin='anonymous';s.onload=ok;s.onerror=bad;document.head.appendChild(s);
+}
+function toggleCam(){
+  if(CAM.on){stopCam();$('#fb').textContent='Start camera';$('#fw').style.display='none';say('Camera stopped.');return}
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){say('Camera is not available in this browser. Try Chrome or Safari over https.');return}
+  say('Loading pose model. The first time can take a few seconds...');
+  loadPose(function(){
+    navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false}).then(function(st){
+      if(tab!=='f'){st.getTracks().forEach(function(t){t.stop()});return}
+      CAM.stream=st;CAM.on=true;CAM.reps=0;CAM.phase='up';CAM.min=999;
+      var v=$('#fv');v.srcObject=st;$('#fw').style.display='block';$('#fb').textContent='Stop camera';$('#fr').textContent='Reps: 0';
+      if(!CAM.pose){
+        CAM.pose=new Pose({locateFile:function(f){return PV+f}});
+        CAM.pose.setOptions({modelComplexity:0,smoothLandmarks:true,minDetectionConfidence:0.5,minTrackingConfidence:0.5});
+        CAM.pose.onResults(onPose);
+      }
+      say('Get your whole body in view...');
+      v.play();loop();
+    }).catch(function(){say('Could not open the camera. Allow camera access in your browser and try again.')});
+  },function(){say('Could not load the pose model. Check your internet connection and try again.')});
+}
+function loop(){
+  if(!CAM.on)return;
+  var v=$('#fv');
+  if(v&&v.readyState>=2&&!CAM.busy){CAM.busy=true;CAM.pose.send({image:v}).then(function(){CAM.busy=false}).catch(function(){CAM.busy=false})}
+  requestAnimationFrame(loop);
+}
+function ang(a,b,c){
+  var r=Math.atan2(c.y-b.y,c.x-b.x)-Math.atan2(a.y-b.y,a.x-b.x),d=Math.abs(r*180/Math.PI);
+  return d>180?360-d:d;
+}
+var LINKS=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]];
+function onPose(res){
+  var c=$('#fc'),v=$('#fv');if(!c||!v||!CAM.on)return;
+  var W=v.videoWidth,Hh=v.videoHeight;if(!W)return;
+  c.width=W;c.height=Hh;var g=c.getContext('2d');g.clearRect(0,0,W,Hh);
+  var L=res.poseLandmarks;
+  if(!L){say('I can not see you. Step back so your whole body is in view.');return}
+  var left=[11,13,15,23,25,27],right=[12,14,16,24,26,28];
+  var vl=0,vr=0;left.forEach(function(i){vl+=L[i].visibility||0});right.forEach(function(i){vr+=L[i].visibility||0});
+  var ids=vl>=vr?left:right,avg=Math.max(vl,vr)/6;
+  var P=function(i){return{x:L[i].x*W,y:L[i].y*Hh}};
+  var sh=P(ids[0]),el=P(ids[1]),wr=P(ids[2]),hp=P(ids[3]),kn=P(ids[4]),an=P(ids[5]);
+  var bad=false,msg='';
+  if(avg<0.5){say('Turn to the side and make sure your whole body is in view.')}
+  else{
+    var val,dn,up,deep,sq=CAM.ex==='squat';
+    if(sq){
+      val=ang(hp,kn,an);dn=110;up=160;deep=100;
+      var lean=Math.atan2(Math.abs(sh.x-hp.x),Math.max(1,hp.y-sh.y))*180/Math.PI;
+      if(CAM.phase==='down'&&lean>55){bad=true;msg='Keep your chest up.'}
+    }else{
+      val=ang(sh,el,wr);dn=100;up=155;deep=90;
+      var line=ang(sh,hp,an);
+      if(line<155){bad=true;msg='Keep your hips in line with your shoulders and ankles.'}
+    }
+    if(CAM.phase==='up'&&val<dn){CAM.phase='down';CAM.min=val}
+    else if(CAM.phase==='down'){
+      if(val<CAM.min)CAM.min=val;
+      if(val>up){
+        CAM.reps++;$('#fr').textContent='Reps: '+CAM.reps;
+        say('Rep '+CAM.reps+': '+(CAM.min<=deep?'good depth.':(sq?'try going a little deeper.':'try lowering your chest more.')));
+        CAM.phase='up';CAM.min=999;msg='';
+      }
+    }
+    if(msg)say(msg);
+    else if(CAM.phase==='up'&&!(CAM.reps>0&&$('#ft').textContent.indexOf('Rep')===0))say('Ready. Start your '+(sq?'squat':'push-up')+'.');
+  }
+  g.lineWidth=Math.max(3,W/160);g.lineCap='round';g.strokeStyle=bad?'#e8935a':'#3ccf91';
+  LINKS.forEach(function(k){
+    if((L[k[0]].visibility||0)<0.4||(L[k[1]].visibility||0)<0.4)return;
+    g.beginPath();g.moveTo(L[k[0]].x*W,L[k[0]].y*Hh);g.lineTo(L[k[1]].x*W,L[k[1]].y*Hh);g.stroke();
+  });
 }
 function go(){
-  var t=[['p','Progress'],['m','Meals'],['h','Habits'],['w','Workouts'],['e','Exercises']];
-  $('#v').innerHTML={p:vP,m:vM,h:vH,w:vW,e:vE}[tab]();
+  var t=[['p','Progress'],['m','Meals'],['h','Habits'],['w','Workouts'],['e','Exercises'],['f','Form']];
+  if(tab!=='f')stopCam();
+  $('#v').innerHTML={p:vP,m:vM,h:vH,w:vW,e:vE,f:vF}[tab]();
   $('#nav').innerHTML=t.map(function(x){return '<button class="'+(tab===x[0]?'on':'')+'" onclick="tab=\''+x[0]+'\';go()">'+x[1]+'</button>'}).join('');
 }
 go();
